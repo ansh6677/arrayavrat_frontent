@@ -33,7 +33,9 @@ export interface UserInfo {
   phone: string;
   email?: string;
   address?: string;
-  role: string;      // ADMIN | VIEWER | CUSTOMER
+  /** Area / landmark, e.g. "Shiv Mandir" — many customers share one. */
+  landmark?: string;
+  role: string;      // ADMIN | VIEWER | STAFF | CUSTOMER
   active: boolean;
   /** The .env-managed primary administrator — locked against all edits. */
   superAdmin?: boolean;

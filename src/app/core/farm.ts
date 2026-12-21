@@ -460,3 +460,12 @@ export function niceDate(iso: string): string {
   const parts = iso.split('-');
   return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : iso;
 }
+/** Distinct landmarks of these customers, A-Z, case-insensitively de-duplicated. */
+export function landmarksOf(list: { landmark?: string }[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const c of list) {
+    const l = (c.landmark || '').trim().replace(/\s+/g, ' ');
+    if (l && !byKey.has(l.toLowerCase())) byKey.set(l.toLowerCase(), l);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+}

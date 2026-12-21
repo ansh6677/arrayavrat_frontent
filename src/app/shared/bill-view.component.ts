@@ -42,7 +42,7 @@ import { IconComponent } from './icon.component';
       <div class="khata-section-title">Purchases</div>
       @if (bill.entries.length > 0) {
         <div class="tbl-wrap" style="border: none; border-radius: 0; background: transparent;">
-          @if (canManage && bill.entries.length > 0) {
+          @if (canEditEntries && bill.entries.length > 0) {
             <div class="bulk-bar no-print" [class.on]="selected.size > 0">
               <label class="bulk-all">
                 <input type="checkbox" [checked]="allChosen()" [indeterminate]="someChosen()"
@@ -67,22 +67,24 @@ import { IconComponent } from './icon.component';
           <table class="tbl">
             <thead>
               <tr>
-                @if (canManage) { <th class="no-print pick-col"></th> }
+                @if (canEditEntries) { <th class="no-print pick-col"></th> }
                 <th>Date</th>
                 <th>Product</th>
                 <th class="num">Qty</th>
                 <th class="num">Rate (₹)</th>
                 <th class="num">Total (₹)</th>
-                @if (canManage) { <th class="no-print"></th> }
+                @if (canEditEntries) { <th class="no-print"></th> }
               </tr>
             </thead>
             <tbody>
               @for (e of bill.entries; track e.id) {
                 <tr [class.old-due-row]="e.oldDue" [class.row-chosen]="selected.has(e.id!)">
-                  @if (canManage) {
+                  @if (canEditEntries) {
                     <td class="no-print pick-col">
-                      <input type="checkbox" [checked]="selected.has(e.id!)" (change)="toggle(e.id!)"
-                             [attr.aria-label]="'Select ' + (e.productName || 'entry')" />
+                      @if (canRemove(e)) {
+                        <input type="checkbox" [checked]="selected.has(e.id!)" (change)="toggle(e.id!)"
+                               [attr.aria-label]="'Select ' + (e.productName || 'entry')" />
+                      }
                     </td>
                   }
                   <td>{{ e.entryDate | date: 'dd MMM yyyy' }}</td>
@@ -108,9 +110,11 @@ import { IconComponent } from './icon.component';
                     }
                     {{ e.total | number: '1.0-2' }}
                   </td>
-                  @if (canManage) {
+                  @if (canEditEntries) {
                     <td class="right no-print">
-                      <button class="btn btn-danger btn-sm" (click)="removeEntry.emit(e)">✕</button>
+                      @if (canRemove(e)) {
+                        <button class="btn btn-danger btn-sm" (click)="removeEntry.emit(e)">✕</button>
+                      }
                     </td>
                   }
                 </tr>
@@ -118,9 +122,9 @@ import { IconComponent } from './icon.component';
             </tbody>
             <tfoot>
               <tr>
-                <td [attr.colspan]="canManage ? 5 : 4">Total purchases (this period)</td>
+                <td [attr.colspan]="canEditEntries ? 5 : 4">Total purchases (this period)</td>
                 <td class="num">₹{{ bill.periodTotal | number: '1.0-2' }}</td>
-                @if (canManage) { <td class="no-print"></td> }
+                @if (canEditEntries) { <td class="no-print"></td> }
               </tr>
             </tfoot>
           </table>
@@ -545,6 +549,15 @@ export class BillViewComponent implements OnChanges {
 
   @Input({ required: true }) bill!: Bill;
   @Input() canManage = false;
+  /**
+   * Can delete purchase entries. Full admins and daily-entry staff; staff
+   * cannot remove an old due (that is a money decision, like a payment).
+   */
+  @Input() canEditEntries = false;
+
+  canRemove(e: DailyEntry): boolean {
+    return this.canManage || !e.oldDue;
+  }
 
   /**
    * Ids ticked for deletion. Held here rather than on the entry objects so a
@@ -558,7 +571,8 @@ export class BillViewComponent implements OnChanges {
   }
 
   allChosen(): boolean {
-    return this.bill.entries.length > 0 && this.selected.size === this.bill.entries.length;
+    const removable = this.bill.entries.filter(e => this.canRemove(e)).length;
+    return removable > 0 && this.selected.size === removable;
   }
 
   someChosen(): boolean {
@@ -568,7 +582,7 @@ export class BillViewComponent implements OnChanges {
   /** Select-all doubles as clear-all once everything is ticked. */
   toggleAll() {
     if (this.allChosen()) this.selected.clear();
-    else this.bill.entries.forEach(e => e.id && this.selected.add(e.id));
+    else this.bill.entries.forEach(e => e.id && this.canRemove(e) && this.selected.add(e.id));
   }
 
   clearSelection() {

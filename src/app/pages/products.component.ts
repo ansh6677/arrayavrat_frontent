@@ -1,11 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
 import { CartService, defaultPack, sellablePacks } from '../core/cart.service';
 import { ToastService } from '../core/toast.service';
+import { AuthService } from '../core/auth.service';
 import { waLink } from '../core/farm';
 import { Product, ProductVariant } from '../core/models';
 import { IconComponent } from '../shared/icon.component';
@@ -284,6 +285,8 @@ export class ProductsComponent implements OnInit {
   private api = inject(ApiService);
   cart = inject(CartService);
   private toast = inject(ToastService);
+  private auth = inject(AuthService);
+  private router = inject(Router);
   img = new ProductImage();
 
   /** Which photo each card is currently showing, by product id. */
@@ -439,15 +442,25 @@ export class ProductsComponent implements OnInit {
 
   /** Quick single-item order in the exact specified WhatsApp format. */
   orderOnWhatsApp(p: Product) {
+    // Orders need a customer login. The item is kept in the cart so nothing is
+    // lost on the way through the login page.
+    if (!this.auth.isCustomer()) {
+      this.addToCart(p);
+      this.toast.info('Order karne ke liye pehle login karein.');
+      this.router.navigate(['/login'], { queryParams: { returnUrl: '/cart' } });
+      return;
+    }
     const pack = this.packOf(p);
     const quantity = this.qtyOf(p);
     const measure = pack ? `${quantity} × ${pack.label}` : `${quantity} ${p.unit}`;
+    const me = this.auth.user();
     window.open(
       waLink(
         `I want to order:\n` +
         `Product: ${p.name}\n` +
         `Quantity: ${measure}\n` +
         `Price: ₹${this.totalOf(p)}\n` +
+        (me ? `Name: ${me.name}\nMobile: ${me.phone}\n` : '') +
         `Please confirm my order.`
       ),
       '_blank'

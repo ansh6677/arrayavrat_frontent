@@ -9,7 +9,7 @@ import { ConfirmService } from '../core/confirm.service';
 import { ToastService } from '../core/toast.service';
 import { AuthService } from '../core/auth.service';
 import { sellablePacks } from '../core/cart.service';
-import { isoDate, isoMonth, monthLabel, monthStart, newRequestId } from '../core/farm';
+import { isoDate, isoMonth, landmarksOf, monthLabel, monthStart, newRequestId } from '../core/farm';
 import { Bill, DailyEntry, Offer, Payment, Product, ProductVariant, UserInfo } from '../core/models';
 import { BillViewComponent } from '../shared/bill-view.component';
 import { IconComponent } from '../shared/icon.component';
@@ -35,6 +35,7 @@ import { IconComponent } from '../shared/icon.component';
             <h2>{{ customer.name }}</h2>
             <p class="mgmt-sub cd-meta">
               📞 {{ customer.phone }}
+              @if (customer.landmark) { · 🏷 {{ customer.landmark }} }
               @if (customer.address) { · 📍 {{ customer.address }} }
             </p>
             @if (bill) {
@@ -45,16 +46,20 @@ import { IconComponent } from '../shared/icon.component';
             @if (!customer.active) { <span class="badge badge-off cd-off">Inactive</span> }
           </div>
           <div class="cd-actions">
-            @if (auth.isFullAdmin()) {
+            @if (auth.canEditCustomers()) {
               <button class="btn btn-primary" (click)="openEntry()">
                 <app-icon name="plus" [size]="15" [stroke]="2.4" /> Daily Entry
               </button>
+            }
+            @if (auth.isFullAdmin()) {
               <button class="btn btn-gold" (click)="openPayment()">
                 <app-icon name="wallet" [size]="15" /> Payment
               </button>
               <button class="btn btn-outline btn-oldpay" (click)="openOldDue()">
                 <app-icon name="wallet" [size]="15" /> Old due
               </button>
+            }
+            @if (auth.canEditCustomers()) {
               <button class="btn btn-outline" (click)="openEdit()">
                 <app-icon name="edit" [size]="15" /> Edit customer
               </button>
@@ -75,11 +80,13 @@ import { IconComponent } from '../shared/icon.component';
             <label for="to">To date</label>
             <input id="to" type="date" name="to" [(ngModel)]="to" />
           </div>
-          <button class="btn btn-outline" (click)="exportBillCsv()" [disabled]="exportingCsv"
-                  title="This bill as a CSV (opens in Excel)">
-            @if (exportingCsv) { <span class="spinner"></span> } @else { <app-icon name="download" [size]="15" /> }
-            CSV
-          </button>
+          @if (!auth.isEntryStaff()) {
+            <button class="btn btn-outline" (click)="exportBillCsv()" [disabled]="exportingCsv"
+                    title="This bill as a CSV (opens in Excel)">
+              @if (exportingCsv) { <span class="spinner"></span> } @else { <app-icon name="download" [size]="15" /> }
+              CSV
+            </button>
+          }
           <button class="btn btn-outline" (click)="loadBill()" [disabled]="loading">
             @if (loading) { <span class="spinner"></span> } View bill
           </button>
@@ -91,6 +98,7 @@ import { IconComponent } from '../shared/icon.component';
       <app-bill-view
         [bill]="bill"
         [canManage]="auth.isFullAdmin()"
+        [canEditEntries]="auth.canEditCustomers()"
         (removeEntry)="deleteEntry($event)"
         (removeSelected)="deleteSelectedEntries($event)"
         (removePayment)="deletePayment($event)"
@@ -386,6 +394,14 @@ import { IconComponent } from '../shared/icon.component';
               <input name="caddress" [(ngModel)]="editForm.address" />
             </div>
             <div class="field">
+              <label>Landmark / Area</label>
+              <input name="clandmark" [(ngModel)]="editForm.landmark" list="lm-edit"
+                     placeholder="Pick from the list or type a new one" autocomplete="off" />
+              <datalist id="lm-edit">
+                @for (l of landmarks; track l) { <option [value]="l"></option> }
+              </datalist>
+            </div>
+            <div class="field">
               <label>New password</label>
               <input name="cpass" [(ngModel)]="editForm.password" placeholder="Blank = no change" />
             </div>
@@ -575,6 +591,8 @@ export class CustomerDetailComponent implements OnInit {
   maxOldDueMonth = isoMonth();
   private oldDueRequestId = '';
   editForm: any = {};
+  /** Landmarks already in use — suggestions for the edit form. */
+  landmarks: string[] = [];
 
   /** Set when the page is opened from the grid's small + icon (?entry=1). */
   private autoEntry = false;
@@ -598,6 +616,7 @@ export class CustomerDetailComponent implements OnInit {
     this.api.getCustomers().subscribe({
       next: list => {
         this.customer = list.find(c => c.id === this.customerId) || null;
+        this.landmarks = landmarksOf(list);
         if (this.autoEntry) {
           this.autoEntry = false;
           this.returnToGrid = true;
@@ -993,6 +1012,7 @@ export class CustomerDetailComponent implements OnInit {
       phone: this.customer.phone,
       email: this.customer.email || '',
       address: this.customer.address || '',
+      landmark: this.customer.landmark || '',
       password: '',
       active: this.customer.active,
       preferredProductIds: [...(this.customer.preferredProductIds || [])],

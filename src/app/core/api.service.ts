@@ -43,6 +43,11 @@ export class ApiService {
 
   // ---------------- Customer ----------------
 
+  /** The signed-in customer's own profile (name, phone, address). */
+  getMe() {
+    return this.http.get<UserInfo>(`${API_URL}/customer/me`);
+  }
+
   getMyBill(from: string, to: string) {
     const params = new HttpParams().set('from', from).set('to', to);
     return this.http.get<Bill>(`${API_URL}/customer/bill`, { params });

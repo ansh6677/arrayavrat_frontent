@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../core/auth.service';
 import { FARM } from '../core/farm';
@@ -51,7 +51,7 @@ import { FARM } from '../core/farm';
           </form>
 
           <p class="auth-foot">
-            Already have an account? <a routerLink="/login"><b>Sign in</b></a>
+            Already have an account? <a routerLink="/login" [queryParams]="returnUrl ? { returnUrl } : {}"><b>Sign in</b></a>
           </p>
         </div>
       </div>
@@ -63,6 +63,17 @@ export class RegisterComponent {
   private auth = inject(AuthService);
   farm = FARM;
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  /** Where to go after signing in: ?returnUrl= when it is a page of this site, else the dashboard. */
+  private afterLogin(): string {
+    const back = this.route.snapshot.queryParamMap.get('returnUrl') || '';
+    return back.startsWith('/') && !back.startsWith('//') ? back : '/dashboard';
+  }
+
+  get returnUrl(): string | null {
+    return this.route.snapshot.queryParamMap.get('returnUrl');
+  }
+
 
   form = { name: '', phone: '', email: '', address: '', password: '' };
   busy = false;
@@ -82,7 +93,7 @@ export class RegisterComponent {
     this.auth.register({ ...this.form, name: this.form.name.trim(), phone: this.form.phone.trim() }).subscribe({
       next: () => {
         this.busy = false;
-        this.router.navigate(['/dashboard']);
+        this.router.navigateByUrl(this.afterLogin());
       },
       error: err => {
         this.busy = false;

@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../core/auth.service';
 import { FARM } from '../core/farm';
@@ -41,7 +41,7 @@ import { FARM } from '../core/farm';
           </form>
 
           <p class="auth-foot">
-            New customer? <a routerLink="/register"><b>Create an account</b></a>
+            New customer? <a routerLink="/register" [queryParams]="returnUrl ? { returnUrl } : {}"><b>Create an account</b></a>
           </p>
           <p class="auth-foot">
             Farm staff or admin? Use the
@@ -57,6 +57,17 @@ export class LoginComponent {
   private auth = inject(AuthService);
   farm = FARM;
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  /** Where to go after signing in: ?returnUrl= when it is a page of this site, else the dashboard. */
+  private afterLogin(): string {
+    const back = this.route.snapshot.queryParamMap.get('returnUrl') || '';
+    return back.startsWith('/') && !back.startsWith('//') ? back : '/dashboard';
+  }
+
+  get returnUrl(): string | null {
+    return this.route.snapshot.queryParamMap.get('returnUrl');
+  }
+
 
   phone = '';
   password = '';
@@ -88,7 +99,7 @@ export class LoginComponent {
           this.error = 'This is a staff account. Please use the management login.';
           return;
         }
-        this.router.navigate(['/dashboard']);
+        this.router.navigateByUrl(this.afterLogin());
       },
       error: err => {
         this.busy = false;

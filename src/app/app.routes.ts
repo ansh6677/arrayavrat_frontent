@@ -21,8 +21,9 @@ import { BannerAdminComponent } from './management/banner-admin.component';
 import { DeliveryAdminComponent } from './management/delivery-admin.component';
 import { OffersAdminComponent } from './management/offers-admin.component';
 import { StaffComponent } from './management/staff.component';
+import { RouteComponent } from './management/route.component';
 
-import { adminGuard, customerGuard, fullAdminGuard } from './core/guards';
+import { adminGuard, customerGuard, fullAdminGuard, notEntryStaffGuard } from './core/guards';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent },
@@ -40,15 +41,17 @@ export const routes: Routes = [
     component: MgmtLayoutComponent,
     canActivate: [adminGuard],
     children: [
-      { path: '', component: OverviewComponent },
+      // Daily-entry staff (role STAFF) may open only the customer pages and the route sheet.
+      { path: '', component: OverviewComponent, canActivate: [notEntryStaffGuard] },
       { path: 'customers', component: CustomersComponent },
       { path: 'customers/:id', component: CustomerDetailComponent },
-      { path: 'expenses', component: ExpensesComponent },
-      { path: 'extra-sales', component: ExtraSalesComponent },
-      { path: 'products', component: ProductsAdminComponent },
-      { path: 'offers', component: OffersAdminComponent },
-      { path: 'delivery', component: DeliveryAdminComponent },
-      { path: 'banner', component: BannerAdminComponent },
+      { path: 'route', component: RouteComponent },
+      { path: 'expenses', component: ExpensesComponent, canActivate: [notEntryStaffGuard] },
+      { path: 'extra-sales', component: ExtraSalesComponent, canActivate: [notEntryStaffGuard] },
+      { path: 'products', component: ProductsAdminComponent, canActivate: [notEntryStaffGuard] },
+      { path: 'offers', component: OffersAdminComponent, canActivate: [notEntryStaffGuard] },
+      { path: 'delivery', component: DeliveryAdminComponent, canActivate: [notEntryStaffGuard] },
+      { path: 'banner', component: BannerAdminComponent, canActivate: [notEntryStaffGuard] },
       { path: 'staff', component: StaffComponent, canActivate: [fullAdminGuard] }
     ]
   },

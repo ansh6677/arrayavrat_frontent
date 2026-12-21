@@ -10,7 +10,7 @@ import { LoginActivity, LoginEvent, UserInfo } from '../core/models';
 import { relTime } from '../core/farm';
 import { IconComponent } from '../shared/icon.component';
 
-/** Panel logins: ADMIN = full access, VIEWER = read-only. */
+/** Panel logins: ADMIN = full access, VIEWER = read-only, STAFF = customers + daily entry only. */
 @Component({
   selector: 'app-staff',
   standalone: true,
@@ -32,6 +32,7 @@ import { IconComponent } from '../shared/icon.component';
         @if (activity?.lastManagement; as e) {
           <div class="who-name">{{ e.name }}
             @if (e.role === 'ADMIN') { <span class="badge badge-gold">Full access</span> }
+            @else if (e.role === 'STAFF') { <span class="badge badge-ok">Staff · Daily entry</span> }
             @else { <span class="badge badge-off">View only</span> }
           </div>
           <div class="who-meta">{{ rel(e.at) }} · {{ e.device || 'Unknown device' }}</div>
@@ -80,6 +81,7 @@ import { IconComponent } from '../shared/icon.component';
                   <td>{{ s.phone }}</td>
                   <td>
                     @if (s.role === 'ADMIN') { <span class="badge badge-gold">Full access</span> }
+                    @else if (s.role === 'STAFF') { <span class="badge badge-ok">Staff · Daily entry</span> }
                     @else { <span class="badge badge-off">View only</span> }
                   </td>
                   <td>
@@ -159,6 +161,7 @@ import { IconComponent } from '../shared/icon.component';
               <label>Access level <span class="req">*</span></label>
               <select name="srole" [(ngModel)]="form.role">
                 <option value="ADMIN">Full access (add/edit/delete)</option>
+                <option value="STAFF">Staff — customers add/edit + daily entry only</option>
                 <option value="VIEWER">View only (read-only)</option>
               </select>
             </div>

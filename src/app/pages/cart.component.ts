@@ -1,9 +1,10 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { CartService, CartItem, linePrice } from '../core/cart.service';
 import { CouponService } from '../core/coupon.service';
 import { DeliveryService } from '../core/delivery.service';
@@ -188,11 +189,23 @@ import { ProductImage } from '../shared/product-image';
               </div>
 
               @if (formError) { <div class="alert alert-error">{{ formError }}</div> }
-              <button class="btn btn-wa btn-block" (click)="orderOnWhatsApp()">
-                <app-icon name="whatsapp" [size]="18" />
-                Order on WhatsApp — ₹{{ coupons.payable() | number: '1.0-2' }}
-              </button>
-              <p class="muted shint">Tapping the button opens WhatsApp with your full order pre-filled — just hit send.</p>
+              @if (auth.isCustomer()) {
+                <button class="btn btn-wa btn-block" (click)="orderOnWhatsApp()">
+                  <app-icon name="whatsapp" [size]="18" />
+                  Order on WhatsApp — ₹{{ coupons.payable() | number: '1.0-2' }}
+                </button>
+                <p class="muted shint">Tapping the button opens WhatsApp with your full order pre-filled — just hit send.</p>
+              } @else {
+                <!-- Orders need a customer account, so every order is tied to a known khata. -->
+                <button class="btn btn-primary btn-block" (click)="goLogin()">
+                  <app-icon name="user" [size]="18" /> Login to place order
+                </button>
+                <p class="muted shint">
+                  Order karne ke liye login zaroori hai. Naye customer?
+                  <a routerLink="/register" [queryParams]="{ returnUrl: '/cart' }"><b>Account banayein</b></a>
+                  — aapka cart saved rahega.
+                </p>
+              }
             </div>
           </div>
         }
@@ -306,6 +319,8 @@ export class CartComponent implements OnInit {
   coupons = inject(CouponService);
   delivery = inject(DeliveryService);
   private api = inject(ApiService);
+  auth = inject(AuthService);
+  private router = inject(Router);
   img = new ProductImage();
 
   /* ---- coupon ---- */
@@ -318,6 +333,27 @@ export class CartComponent implements OnInit {
     // campaigns that are actually still running.
     this.coupons.loadOffers();
     this.delivery.load();
+    this.prefillFromAccount();
+  }
+
+  /** A signed-in customer should not have to type their own details again. */
+  private prefillFromAccount() {
+    if (!this.auth.isCustomer()) return;
+    const u = this.auth.user();
+    if (u) {
+      this.name = this.name || u.name || '';
+      this.phone = this.phone || u.phone || '';
+    }
+    this.api.getMe().subscribe({
+      next: me => {
+        if (!this.address.trim() && me.address) this.address = me.address;
+      },
+      error: () => { /* the form still works by hand */ }
+    });
+  }
+
+  goLogin() {
+    this.router.navigate(['/login'], { queryParams: { returnUrl: '/cart' } });
   }
 
   /**
@@ -421,6 +457,7 @@ export class CartComponent implements OnInit {
   orderOnWhatsApp() {
     const items = this.cart.items();
     if (items.length === 0) return;
+    if (!this.auth.isCustomer()) { this.goLogin(); return; }
 
     // The farm needs all three to deliver — no anonymous orders.
     this.formError = '';

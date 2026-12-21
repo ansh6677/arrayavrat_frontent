@@ -48,7 +48,7 @@ interface NavItem {
         </div>
 
         <div class="role-chip" [class.view]="auth.isViewer()">
-          {{ auth.isFullAdmin() ? '● Full access' : '● View only' }}
+          {{ auth.isFullAdmin() ? '● Full access' : auth.isEntryStaff() ? '● Staff · Daily entry' : '● View only' }}
         </div>
 
         <nav (click)="closeOnMobile()" aria-label="Management">
@@ -161,6 +161,7 @@ export class MgmtLayoutComponent implements OnInit {
   items: NavItem[] = [
     { link: '/management/panel', icon: 'chart', label: 'Dashboard', exact: true, badge: () => this.todayEntries() },
     { link: '/management/panel/customers', icon: 'users', label: 'Customers', badge: () => this.customerCount() },
+    { link: '/management/panel/route', icon: 'pin', label: 'Delivery Route' },
     { link: '/management/panel/extra-sales', icon: 'cart', label: 'Extra Sells' },
     { link: '/management/panel/expenses', icon: 'wallet', label: 'Expenses' },
     { link: '/management/panel/products', icon: 'bottle', label: 'Products' },
@@ -171,10 +172,15 @@ export class MgmtLayoutComponent implements OnInit {
   ];
 
   visibleItems(): NavItem[] {
+    // Daily-entry staff work only in Customers and the delivery route.
+    const staffPages = ['/management/panel/customers', '/management/panel/route'];
+    if (this.auth.isEntryStaff()) return this.items.filter(i => staffPages.includes(i.link));
     return this.items.filter(i => !i.adminOnly || this.auth.isFullAdmin());
   }
 
   ngOnInit() {
+    // Stats are money figures — not for daily-entry staff (the API refuses them anyway).
+    if (this.auth.isEntryStaff()) return;
     this.api.getStats().subscribe({
       next: st => {
         this.customerCount.set(st.customerCount);

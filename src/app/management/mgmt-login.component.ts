@@ -6,7 +6,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { FARM } from '../core/farm';
 
-/** /management — staff login (Full-access ADMIN or View-only VIEWER). */
+/** /management — staff login (Full-access ADMIN, View-only VIEWER, or daily-entry STAFF). */
 @Component({
   selector: 'app-mgmt-login',
   standalone: true,
@@ -111,7 +111,9 @@ export class MgmtLoginComponent implements OnInit {
     this.auth.login(this.adminId.trim(), this.password).subscribe({
       next: res => {
         this.busy = false;
-        if (res.role === 'ADMIN' || res.role === 'VIEWER') {
+        if (res.role === 'STAFF') {
+          this.router.navigate(['/management/panel/customers']);
+        } else if (res.role === 'ADMIN' || res.role === 'VIEWER') {
           this.router.navigate(['/management/panel']);
         } else {
           this.error = 'This is a customer account — customers sign in from the website /login page.';

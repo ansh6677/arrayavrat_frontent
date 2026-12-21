@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 
 import { ApiService } from '../core/api.service';
 import { saveBlob } from '../core/download';
+import { landmarksOf } from '../core/farm';
 import { ToastService } from '../core/toast.service';
 import { AuthService } from '../core/auth.service';
 import { Product, UserInfo } from '../core/models';
@@ -22,15 +23,27 @@ import { IconComponent } from '../shared/icon.component';
       <div class="toolbar">
         <div class="field field-grow">
           <label for="q">Search</label>
-          <input id="q" name="q" [(ngModel)]="q" placeholder="Search by name or phone…" />
+          <input id="q" name="q" [(ngModel)]="q" placeholder="Search by name, phone or landmark…" />
         </div>
+        @if (landmarks().length > 0) {
+          <div class="field">
+            <label for="lm">Landmark</label>
+            <select id="lm" name="lm" [(ngModel)]="landmark">
+              <option value="">All landmarks</option>
+              @for (l of landmarks(); track l) { <option [value]="l">{{ l }} ({{ countAt(l) }})</option> }
+              <option value="__none">No landmark</option>
+            </select>
+          </div>
+        }
         @if (auth.isFullAdmin()) {
           <button class="btn btn-outline" (click)="exportCsv()" [disabled]="exporting"
                 title="Download the customer register as CSV">
           @if (exporting) { <span class="spinner"></span> } @else { <app-icon name="download" [size]="15" /> }
           Export CSV
         </button>
-        <button class="btn btn-primary" (click)="openAdd()">
+        }
+        @if (auth.canEditCustomers()) {
+          <button class="btn btn-primary" (click)="openAdd()">
             <app-icon name="plus" [size]="15" [stroke]="2.4" /> Add customer
           </button>
         }
@@ -83,7 +96,7 @@ import { IconComponent } from '../shared/icon.component';
         <div class="tbl-wrap">
           <table class="tbl">
             <thead>
-              <tr><th class="qe-head" aria-label="Quick daily entry"></th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th class="right">Open</th></tr>
+              <tr><th class="qe-head" aria-label="Quick daily entry"></th><th>Customer</th><th>Phone</th><th>Landmark</th><th>Address</th><th>Status</th><th class="right">Open</th></tr>
             </thead>
             <tbody>
               @for (c of filtered(); track c.id) {
@@ -105,6 +118,7 @@ import { IconComponent } from '../shared/icon.component';
                     </span>
                   </td>
                   <td>{{ c.phone }}</td>
+                  <td>{{ c.landmark || '—' }}</td>
                   <td>{{ c.address || '—' }}</td>
                   <td>
                     @if (c.active) { <span class="badge badge-ok">Active</span> }
@@ -148,6 +162,14 @@ import { IconComponent } from '../shared/icon.component';
             <div class="field">
               <label>Address</label>
               <input name="faddress" [(ngModel)]="form.address" placeholder="Delivery address" />
+            </div>
+            <div class="field">
+              <label>Landmark / Area</label>
+              <input name="flandmark" [(ngModel)]="form.landmark" list="lm-add"
+                     placeholder="Pick from the list or type a new one" autocomplete="off" />
+              <datalist id="lm-add">
+                @for (l of landmarks(); track l) { <option [value]="l"></option> }
+              </datalist>
             </div>
             <div class="field">
               <label>Password</label>
@@ -270,7 +292,7 @@ export class CustomersComponent implements OnInit {
   error = '';
 
   form = {
-    name: '', phone: '', email: '', address: '', password: '',
+    name: '', phone: '', email: '', address: '', landmark: '', password: '',
     preferredProductIds: [] as string[],
     preferredQuantities: {} as Record<string, number>
   };
@@ -352,8 +374,26 @@ export class CustomersComponent implements OnInit {
     const q = this.q.trim().toLowerCase();
     const scoped = this.inScope();
     let list = this.src === 'ALL' ? scoped : scoped.filter(c => this.sourceOf(c) === this.src);
+    if (this.landmark === '__none') list = list.filter(c => !(c.landmark || '').trim());
+    else if (this.landmark) {
+      const want = this.landmark.toLowerCase();
+      list = list.filter(c => (c.landmark || '').trim().toLowerCase() === want);
+    }
     if (!q) return list;
-    return list.filter(c => (c.name + ' ' + c.phone).toLowerCase().includes(q));
+    return list.filter(c => (c.name + ' ' + c.phone + ' ' + (c.landmark || '')).toLowerCase().includes(q));
+  }
+
+  /** Landmark filter: '' = all, '__none' = customers without one. */
+  landmark = '';
+
+  /** Every landmark already used, for the filter and the add-form suggestions. */
+  landmarks(): string[] {
+    return landmarksOf(this.customers);
+  }
+
+  countAt(l: string): number {
+    const want = l.toLowerCase();
+    return this.inScope().filter(c => (c.landmark || '').trim().toLowerCase() === want).length;
   }
 
   /** Up to two initials for the row avatar. */
@@ -371,7 +411,9 @@ export class CustomersComponent implements OnInit {
   }
 
   openAdd() {
-    this.form = { name: '', phone: '', email: '', address: '', password: '', preferredProductIds: [], preferredQuantities: {} };
+    // Pre-filled with the landmark being viewed, so adding a row of neighbours is quick.
+    const lm = this.landmark && this.landmark !== '__none' ? this.landmark : '';
+    this.form = { name: '', phone: '', email: '', address: '', landmark: lm, password: '', preferredProductIds: [], preferredQuantities: {} };
     this.error = '';
     this.addOpen = true;
   }

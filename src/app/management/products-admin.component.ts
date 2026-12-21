@@ -11,6 +11,7 @@ import { STOCK_PHOTOS, photoSrc, productPhoto } from '../core/farm';
 import { Product, ProductVariant } from '../core/models';
 import { IconComponent } from '../shared/icon.component';
 import { ProductImage } from '../shared/product-image';
+import { shrinkPhoto } from '../core/image-resize';
 
 /** Products CRUD + price update (write actions are full-admin only). */
 /**
@@ -227,10 +228,10 @@ const PACK_PRESETS: Readonly<Record<string, ReadonlyArray<{ label: string; quant
                       } @else {
                         <app-icon name="plus" [size]="14" /> Add photos
                       }
-                      <input type="file" accept="image/jpeg,image/png,image/webp" multiple
+                      <input type="file" accept="image/*" multiple
                              (change)="pickFiles($event)" [disabled]="uploading > 0" />
                     </label>
-                    <span class="hint-inline">Phone se seedha — JPG, PNG ya WebP, 12 MB tak. Bade photo apne aap chhote ho jaate hain.</span>
+                    <span class="hint-inline">Phone ya computer se photo chunein. Badi photo apne aap chhoti ho jaati hai.</span>
                   </div>
 
                   <p class="stock-head">Or pick a stock photo</p>
@@ -498,16 +499,23 @@ export class ProductsAdminComponent implements OnInit {
     if (files.length === 0) return;
 
     this.uploading = files.length;
-    for (const file of files) {
-      this.api.uploadImage(file).subscribe({
-        next: res => {
-          this.setGallery([...this.gallery(), res.url]);
-          this.uploading--;
-        },
-        error: err => {
-          this.uploading--;
-          this.toast.error(err?.error?.message || err?.error?.error || `${file.name} upload nahi hua.`);
-        }
+    for (const original of files) {
+      // Shrunk in the browser first: a full-size phone photo was too slow to upload.
+      shrinkPhoto(original).then(file => {
+        this.api.uploadImage(file).subscribe({
+          next: res => {
+            this.setGallery([...this.gallery(), res.url]);
+            this.uploading--;
+            if (this.uploading === 0) this.toast.success('Photo add ho gayi. Product save karna na bhoolein.');
+          },
+          error: err => {
+            this.uploading--;
+            const msg = err?.status === 0
+              ? `${original.name} upload nahi hua — internet ya server check karein.`
+              : (err?.error?.message || err?.error?.error || `${original.name} upload nahi hua.`);
+            this.toast.error(msg);
+          }
+        });
       });
     }
   }

@@ -83,10 +83,21 @@ export class AuthService {
     return this.user()?.role === 'ADMIN';
   }
 
-  /** Management panel access — full admin or view-only. */
+  /** Management panel access — full admin, view-only, or daily-entry staff. */
   isStaff(): boolean {
     const role = this.user()?.role;
-    return role === 'ADMIN' || role === 'VIEWER';
+    return role === 'ADMIN' || role === 'VIEWER' || role === 'STAFF';
+  }
+
+  /** Daily-entry staff: sees only Customers — can add/edit them and add daily entries. */
+  isEntryStaff(): boolean {
+    return this.user()?.role === 'STAFF';
+  }
+
+  /** Can add/edit customers and their daily entries (full admin or daily-entry staff). */
+  canEditCustomers(): boolean {
+    const role = this.user()?.role;
+    return role === 'ADMIN' || role === 'STAFF';
   }
 
   isViewer(): boolean {

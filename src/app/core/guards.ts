@@ -25,6 +25,18 @@ export const adminGuard: CanActivateFn = () => {
   return false;
 };
 
+/**
+ * Pages daily-entry staff must not open (dashboard money, expenses, products...).
+ * They are sent to Customers, the one page they work in.
+ */
+export const notEntryStaffGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.isEntryStaff()) return true;
+  router.navigate(['/management/panel/customers']);
+  return false;
+};
+
 /** Full-access admins only (e.g. Staff management). */
 export const fullAdminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
